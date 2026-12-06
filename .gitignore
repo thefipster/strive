@@ -503,3 +503,7 @@ coverage-report/
 # Whatever an app writes beside itself when its data directory is left at the default
 src/*/data/
 src/*/logs/
+
+# The Aspire CLI drops this beside the AppHost to record which project is the host. Machine-local
+# and regenerated on demand.
+aspire.config.json
