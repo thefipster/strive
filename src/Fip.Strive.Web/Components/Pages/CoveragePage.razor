@@ -1,0 +1,135 @@
+@page "/coverage"
+@using Fip.Strive.Application.Features.Classification.Models
+
+<PageTitle>Coverage — Strive</PageTitle>
+
+<Headline Text="Coverage"/>
+
+@if (_totals is null || _rows is null)
+{
+    <MudProgressLinear Indeterminate="true"/>
+}
+else
+{
+    <MudStack Row="true" Spacing="2" Class="mb-4" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center">
+        <MudChip T="string" Icon="@Icons.Material.Outlined.Storage" Color="Color.Default">
+            @_totals.Entries entries
+        </MudChip>
+        <MudChip T="string" Icon="@Icons.Material.Outlined.CheckCircle" Color="Color.Success">
+            @_totals.Confident classified
+        </MudChip>
+        <MudChip T="string" Icon="@Icons.Material.Outlined.CallSplit" Color="Color.Warning">
+            @_totals.Ambiguous ambiguous
+        </MudChip>
+        <MudChip T="string" Icon="@Icons.Material.Outlined.HelpOutline" Color="Color.Error">
+            @_totals.Unknown unknown
+        </MudChip>
+        <MudChip T="string" Icon="@Icons.Material.Outlined.HourglassEmpty" Color="Color.Default">
+            @_totals.Unclassified pending
+        </MudChip>
+    </MudStack>
+
+    <MudStack Row="true" Spacing="2" Class="mb-6" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center">
+        <MudButton Variant="Variant.Filled"
+                   Color="Color.Primary"
+                   StartIcon="@Icons.Material.Outlined.PlaylistAdd"
+                   Disabled="_busy"
+                   OnClick="QueuePendingAsync">
+            Classify pending
+        </MudButton>
+        <MudButton Variant="Variant.Outlined"
+                   StartIcon="@Icons.Material.Outlined.Replay"
+                   Disabled="_busy"
+                   OnClick="QueueAllAsync">
+            Reclassify everything
+        </MudButton>
+        <MudText Typo="Typo.caption" Class="mud-text-secondary">
+            @($"{_classifierCount} classifiers · set {_fingerprint}")
+        </MudText>
+        @if (_busy)
+        {
+            <MudProgressCircular Indeterminate="true" Size="Size.Small"/>
+        }
+    </MudStack>
+
+    @if (_totals.Unclassified > 0)
+    {
+        <MudAlert Severity="Severity.Info" Class="mb-4">
+            @_totals.Unclassified entries have not been looked at yet. They are queued at startup
+            and after every import; <MudLink Href="/jobs">the jobs page</MudLink> shows the run.
+        </MudAlert>
+    }
+
+    <MudTable Items="_rows" Dense="true" Hover="true" Breakpoint="Breakpoint.Sm" Filter="Matches">
+        <ToolBarContent>
+            <MudTextField T="string"
+                          @bind-Value="_filter"
+                          Immediate="true"
+                          DebounceInterval="200"
+                          Placeholder="Filter sources…"
+                          Adornment="Adornment.Start"
+                          AdornmentIcon="@Icons.Material.Outlined.Search"
+                          Class="mt-0"/>
+            <MudSpacer/>
+            <MudSwitch T="bool" @bind-Value="_gapsOnly" Color="Color.Warning" Label="Gaps only"/>
+        </ToolBarContent>
+        <HeaderContent>
+            <MudTh>Source</MudTh>
+            <MudTh>Classifier</MudTh>
+            <MudTh>Extractor</MudTh>
+            <MudTh Style="text-align: right">Entries</MudTh>
+            <MudTh>Range</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd DataLabel="Source">
+                <MudStack Spacing="0">
+                    <MudText Typo="Typo.body2">@context.Source</MudText>
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                        @((int)context.Source)
+                    </MudText>
+                </MudStack>
+            </MudTd>
+            <MudTd DataLabel="Classifier">
+                @if (context.ClassifierId is null)
+                {
+                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Warning">
+                        none
+                    </MudChip>
+                }
+                else
+                {
+                    <MudTooltip Text="@context.ClassifierId">
+                        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Info">
+                            @($"v{context.ClassifierVersion}")
+                        </MudChip>
+                    </MudTooltip>
+                }
+            </MudTd>
+            <MudTd DataLabel="Extractor">
+                @* Step 4 fills this column in. Until then every row is honestly a gap. *@
+                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Warning">
+                    none
+                </MudChip>
+            </MudTd>
+            <MudTd DataLabel="Entries" Style="text-align: right">
+                @if (context.EntryCount == 0)
+                {
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary">—</MudText>
+                }
+                else
+                {
+                    <MudLink Href="@($"/catalog?source={context.Source}")">@context.EntryCount</MudLink>
+                }
+            </MudTd>
+            <MudTd DataLabel="Range">
+                <MudText Typo="Typo.caption" Class="mud-text-secondary">@Range(context)</MudText>
+            </MudTd>
+        </RowTemplate>
+        <NoRecordsContent>
+            <MudText>No sources match.</MudText>
+        </NoRecordsContent>
+        <PagerContent>
+            <MudTablePager PageSizeOptions="new[] { 25, 50, 100 }"/>
+        </PagerContent>
+    </MudTable>
+}

@@ -11,7 +11,25 @@
 }
 else
 {
-    <MudStack Row="true" Spacing="2" Class="mb-4">
+    @if (_kinds.Count > 1)
+    {
+        @* Classification queues a unit per catalog entry, so without this the hundred rows the
+           page shows would all be the same kind and an unpack job would never be visible again. *@
+        <MudChipSet T="string"
+                    SelectedValue="_kind"
+                    SelectedValueChanged="OnKindChangedAsync"
+                    SelectionMode="SelectionMode.SingleSelection"
+                    CheckMark="true"
+                    Class="mb-2">
+            <MudChip T="string" Value="@(null as string)" Variant="Variant.Text">All kinds</MudChip>
+            @foreach (var kind in _kinds)
+            {
+                <MudChip T="string" Value="@kind" Variant="Variant.Text">@kind</MudChip>
+            }
+        </MudChipSet>
+    }
+
+    <MudStack Row="true" Spacing="2" Class="mb-4" Wrap="Wrap.Wrap">
         <MudChip T="string" Icon="@Icons.Material.Outlined.Schedule" Color="Color.Default">
             @_counts.Pending pending
         </MudChip>
@@ -24,6 +42,14 @@ else
         <MudChip T="string" Icon="@Icons.Material.Outlined.ErrorOutline" Color="Color.Error">
             @_counts.Failed failed
         </MudChip>
+        @if (_counts.Stale > 0)
+        {
+            <MudTooltip Text="A component version changed; these units are queued to run again.">
+                <MudChip T="string" Icon="@Icons.Material.Outlined.Update" Color="Color.Warning">
+                    @_counts.Stale stale
+                </MudChip>
+            </MudTooltip>
+        }
     </MudStack>
 
     @if (_jobs.Count == 0)

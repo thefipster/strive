@@ -45,11 +45,7 @@ public sealed class JobHarness : IAsyncDisposable
         // registers its own handler in Registration.
         configure?.Invoke(services);
 
-        services.AddSingleton<IJobRegistry>(provider =>
-        {
-            using var scope = provider.CreateScope();
-            return new JobRegistry(scope.ServiceProvider.GetServices<IJobHandler>());
-        });
+        services.AddSingleton<IJobRegistry, JobRegistry>();
 
         _provider = services.BuildServiceProvider();
     }
@@ -72,13 +68,23 @@ public sealed class JobHarness : IAsyncDisposable
     }
 
     /// <summary>Registers stateless stub handlers, which is all most job tests need.</summary>
+    /// <remarks>
+    /// Each stub's identity is taken off the instance rather than off its type, which is what a
+    /// stub whose version varies per test needs — see <see cref="IJobComponentSource"/> for why
+    /// the real handlers declare theirs statically instead.
+    /// </remarks>
     public static Task<JobHarness> CreateAsync(
         PostgresFixture fixture,
         params IJobHandler[] handlers
     ) => CreateAsync(fixture, services =>
         {
             foreach (var handler in handlers)
+            {
                 services.AddScoped(_ => handler);
+                services.AddSingleton(
+                    new JobComponent(handler.Kind, handler.ComponentId, handler.Version)
+                );
+            }
         });
 
     /// <summary>A context outside the provider, so assertions read the database, not a tracker.</summary>
@@ -159,8 +165,12 @@ public sealed class JobHarness : IAsyncDisposable
         {
             await using var context = CreateContext();
 
+            // Anything not in a terminal state, rather than Pending and Running by name: step 3
+            // made Stale claimable, and a run that called itself idle while a stale unit sat
+            // there would stop the host just as the pump claimed it — leaving the row released
+            // back to Pending, which reads like a failure to run it at all.
             var outstanding = await context.Jobs.CountAsync(job =>
-                job.State == JobState.Pending || job.State == JobState.Running
+                job.State != JobState.Succeeded && job.State != JobState.Failed
             );
 
             if (outstanding == 0)

@@ -37,10 +37,16 @@ public partial class JobsPage : IDisposable
 
     private IDisposable? _subscription;
     private IReadOnlyList<JobRow>? _jobs;
+    private IReadOnlyList<string> _kinds = [];
     private JobCounts _counts = new(0, 0, 0, 0, 0);
+    private string? _kind;
 
     protected override async Task OnInitializedAsync()
     {
+        // Read once. A kind appears when something first queues one, which is not often enough to
+        // re-read on every notification.
+        _kinds = await Reader.GetKindsAsync();
+
         await RefreshAsync();
 
         // Subscribed after the first read, so a notification arriving mid-load cannot race it.
@@ -94,10 +100,16 @@ public partial class JobsPage : IDisposable
     private async Task RefreshAsync()
     {
         // Re-read rather than trust the notification's payload: there is none, deliberately.
-        _counts = await Reader.GetCountsAsync();
-        _jobs = await Reader.GetJobsAsync();
+        _counts = await Reader.GetCountsAsync(_kind);
+        _jobs = await Reader.GetJobsAsync(kind: _kind);
 
         StateHasChanged();
+    }
+
+    private async Task OnKindChangedAsync(string? kind)
+    {
+        _kind = kind;
+        await RefreshAsync();
     }
 
     private async Task RetryAsync(JobRow job)

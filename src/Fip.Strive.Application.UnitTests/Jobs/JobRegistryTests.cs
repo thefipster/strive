@@ -1,7 +1,6 @@
 using AwesomeAssertions;
 using Fip.Strive.Application.Features.Jobs.Models;
 using Fip.Strive.Application.Features.Jobs.Services;
-using Fip.Strive.Application.Features.Jobs.Services.Contracts;
 
 namespace Fip.Strive.Application.UnitTests.Jobs;
 
@@ -10,7 +9,7 @@ public class JobRegistryTests
     [Fact]
     public void Resolves_a_components_identity_by_its_kind()
     {
-        var registry = new JobRegistry([new StubHandler("unpack", "unpack", 3)]);
+        var registry = new JobRegistry([new JobComponent("unpack", "unpack", 3)]);
 
         var component = registry.Resolve("unpack");
 
@@ -21,7 +20,7 @@ public class JobRegistryTests
     [Fact]
     public void An_unknown_kind_is_an_error_rather_than_a_silent_no_op()
     {
-        var registry = new JobRegistry([new StubHandler("unpack", "unpack", 1)]);
+        var registry = new JobRegistry([new JobComponent("unpack", "unpack", 1)]);
 
         var act = () => registry.Resolve("classify");
 
@@ -34,7 +33,10 @@ public class JobRegistryTests
         // Picking one arbitrarily would mean the handler that ran was decided by DI registration
         // order, which is invisible at the point anything goes wrong.
         var act = () =>
-            new JobRegistry([new StubHandler("unpack", "a", 1), new StubHandler("unpack", "b", 1)]);
+            new JobRegistry([
+                new JobComponent("unpack", "a", 1),
+                new JobComponent("unpack", "b", 1),
+            ]);
 
         act.Should().Throw<InvalidOperationException>().WithMessage("*unpack*");
     }
@@ -43,25 +45,13 @@ public class JobRegistryTests
     public void Every_registered_component_is_listed()
     {
         var registry = new JobRegistry([
-            new StubHandler("unpack", "unpack", 1),
-            new StubHandler("classify", "classify", 4),
+            new JobComponent("unpack", "unpack", 1),
+            new JobComponent("classify", "classify", 4),
         ]);
 
         registry
             .All.Select(component => (component.ComponentId, component.Version))
             .Should()
             .BeEquivalentTo([("unpack", 1), ("classify", 4)]);
-    }
-
-    private sealed class StubHandler(string kind, string componentId, int version) : IJobHandler
-    {
-        public string Kind => kind;
-
-        public string ComponentId => componentId;
-
-        public int Version => version;
-
-        public Task ExecuteAsync(JobContext context, CancellationToken cancellationToken) =>
-            Task.CompletedTask;
     }
 }

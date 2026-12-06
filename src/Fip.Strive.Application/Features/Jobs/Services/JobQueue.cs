@@ -62,6 +62,88 @@ public sealed class JobQueue(
         }
     }
 
+    /// <summary>
+    /// One <c>INSERT … ON CONFLICT DO UPDATE</c> per batch. The conflict target is the unique
+    /// index on <c>(Kind, TargetKey)</c>, which is what makes "queue this unit" and "requeue this
+    /// unit" the same statement.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Column identifiers are quoted for the same reason <c>JobStore</c>'s claim quotes them: the
+    /// table name is snake_case and the columns are their property names, which Postgres would
+    /// otherwise fold.
+    /// </para>
+    /// <para>
+    /// <c>Attempts</c> is not reset on the conflict branch, matching single-row enqueue: a unit
+    /// that has failed keeps its count, so a repeatedly re-queued failure is still visible as one.
+    /// </para>
+    /// </remarks>
+    private const string EnqueueManySql = """
+        INSERT INTO jobs (
+            "Id", "Kind", "TargetKey", "ComponentId", "ComponentVersion",
+            "State", "Attempts", "EnqueuedUtc"
+        )
+        SELECT batch.id, {2}, batch.target, {3}, {4}, 'Pending', 0, {5}
+        FROM unnest({0}::uuid[], {1}::text[]) AS batch(id, target)
+        ON CONFLICT ("Kind", "TargetKey") DO UPDATE SET
+            "State" = 'Pending',
+            "ComponentId" = EXCLUDED."ComponentId",
+            "ComponentVersion" = EXCLUDED."ComponentVersion",
+            "Error" = NULL,
+            "ProgressCurrent" = NULL,
+            "ProgressTotal" = NULL,
+            "ProgressNote" = NULL,
+            "EnqueuedUtc" = EXCLUDED."EnqueuedUtc",
+            "StartedUtc" = NULL,
+            "FinishedUtc" = NULL
+        WHERE jobs."State" <> 'Running'
+        """;
+
+    /// <summary>
+    /// Units per statement. Large enough that a catalog-wide queue is tens of statements rather
+    /// than thousands, small enough that one of them is never the thing that exhausts memory on
+    /// either side of the connection.
+    /// </summary>
+    private const int EnqueueBatchSize = 5_000;
+
+    public async Task<int> EnqueueManyAsync(
+        string kind,
+        IReadOnlyCollection<string> targetKeys,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var component = registry.Resolve(kind);
+        var now = timeProvider.GetUtcNow();
+        var affected = 0;
+
+        // Deduplicated because Postgres refuses an ON CONFLICT DO UPDATE that would touch the same
+        // row twice in one statement, and a caller handing us the same key twice is a mistake
+        // rather than a reason to fail.
+        var distinct = targetKeys.Distinct(StringComparer.Ordinal).ToList();
+
+        foreach (var batch in distinct.Chunk(EnqueueBatchSize))
+        {
+            var ids = new Guid[batch.Length];
+
+            for (var index = 0; index < batch.Length; index++)
+                ids[index] = Guid.CreateVersion7();
+
+            affected += await context.Database.ExecuteSqlRawAsync(
+                EnqueueManySql,
+                [ids, batch, kind, component.ComponentId, component.Version, now],
+                cancellationToken
+            );
+        }
+
+        if (affected > 0)
+        {
+            signal.Set();
+            logger.LogInformation("Queued {Count} {Kind} units", affected, kind);
+        }
+
+        return affected;
+    }
+
     private async Task<EnqueueResult> UpsertAsync(
         string kind,
         string targetKey,

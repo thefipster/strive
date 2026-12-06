@@ -18,6 +18,13 @@ public sealed class JobStore(
     /// each other — and the reason this is raw SQL rather than EF.
     /// </summary>
     /// <remarks>
+    /// <c>Stale</c> is claimed alongside <c>Pending</c>. Step 2 left it recovered only at startup,
+    /// which was enough while nothing produced it; step 3's invalidation sweep produces it during
+    /// a run, and a reclassification that only took effect after a restart would be a surprising
+    /// thing to call self-healing. The two states mean the same thing to a claimer — this unit
+    /// needs doing — and startup recovery's Stale handling stays as the belt to this braces.
+    /// </remarks>
+    /// <remarks>
     /// Column identifiers are quoted because this repository maps table names to snake_case and
     /// leaves columns as their property names; Postgres would fold an unquoted <c>State</c> to
     /// <c>state</c> and find nothing.
@@ -27,7 +34,7 @@ public sealed class JobStore(
         SET "State" = 'Running', "StartedUtc" = {0}, "Attempts" = "Attempts" + 1
         WHERE "Id" IN (
             SELECT "Id" FROM jobs
-            WHERE "State" = 'Pending'
+            WHERE "State" IN ('Pending', 'Stale')
             ORDER BY "EnqueuedUtc"
             LIMIT {1}
             FOR UPDATE SKIP LOCKED

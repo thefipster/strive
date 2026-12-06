@@ -1,5 +1,7 @@
 using Fip.Strive.Application.Features.Catalog.Services;
 using Fip.Strive.Application.Features.Catalog.Services.Contracts;
+using Fip.Strive.Application.Features.Classification.Services;
+using Fip.Strive.Application.Features.Classification.Services.Contracts;
 using Fip.Strive.Application.Features.Import.Services;
 using Fip.Strive.Application.Features.Import.Services.Contracts;
 using Fip.Strive.Application.Features.Jobs;
@@ -34,6 +36,7 @@ public static class Registration
         services.AddPersistence(configuration);
         services.AddStorage(configuration, basePath);
         services.AddCatalog();
+        services.AddClassification();
         services.AddJobs(configuration);
 
         services.TryAddTimeProvider();
@@ -87,7 +90,31 @@ public static class Registration
 
         // Scoped, because it depends on the scoped importer. The registry keeps only its identity;
         // the runner resolves the instance it executes from the job's own scope.
-        services.AddScoped<IJobHandler, UnpackJobHandler>();
+        services.AddJobHandler<UnpackJobHandler>();
+    }
+
+    /// <summary>
+    /// Classifiers are registered as singletons: one holds its header or property set and nothing
+    /// else, so a single instance serves every job and the engine that iterates them can be a
+    /// singleton too. Which types those are is <see cref="ClassifierCatalog"/>'s business.
+    /// </summary>
+    private static void AddClassification(this IServiceCollection services)
+    {
+        foreach (var type in ClassifierCatalog.Types)
+            services.AddSingleton(typeof(IFileClassifier), type);
+
+        services.AddSingleton<IClassifierRegistry, ClassifierRegistry>();
+        services.AddSingleton<IClassificationEngine, ClassificationEngine>();
+
+        services.AddScoped<IProbeFactory, ProbeFactory>();
+        services.AddScoped<IClassificationWriter, ClassificationWriter>();
+        services.AddScoped<IClassificationReader, ClassificationReader>();
+        services.AddScoped<IClassificationScheduler, ClassificationScheduler>();
+        services.AddScoped<IEntryDiagnoser, EntryDiagnoser>();
+
+        services.AddJobHandler<ClassifyJobHandler>();
+
+        services.AddHostedService<ClassificationStartup>();
     }
 
     private static void AddJobs(this IServiceCollection services, IConfiguration configuration)
@@ -98,19 +125,35 @@ public static class Registration
         services.AddSingleton<JobSignal>();
         services.AddSingleton<IJobNotifier, JobNotifier>();
 
-        // Built once from a throwaway scope. It keeps only each handler's identity, never the
-        // handler, so nothing outlives the scope it was resolved from.
-        services.AddSingleton<IJobRegistry>(provider =>
-        {
-            using var scope = provider.CreateScope();
-            return new JobRegistry(scope.ServiceProvider.GetServices<IJobHandler>());
-        });
+        // Composed from the identities AddJobHandler registered, so building it constructs no
+        // handler — which it must not, since a handler may depend on this registry by way of the
+        // queue it feeds.
+        services.AddSingleton<IJobRegistry, JobRegistry>();
 
         services.AddScoped<IJobQueue, JobQueue>();
         services.AddScoped<IJobStore, JobStore>();
+        services.AddScoped<IJobInvalidator, JobInvalidator>();
         services.AddScoped<IJobReader, JobReader>();
 
         services.AddHostedService<JobRunner>();
+    }
+
+    /// <summary>
+    /// Registers a job handler and the identity the registry knows it by — both together, because
+    /// a registry that read the identity off the handler could not be built at all once a handler
+    /// depends on the queue. <see cref="IJobComponentSource"/> carries the why.
+    /// </summary>
+    /// <remarks>
+    /// Scoped handler, singleton identity. The handler is resolved from the job's own scope by the
+    /// runner; the identity is a value and outlives every scope.
+    /// </remarks>
+    public static IServiceCollection AddJobHandler<THandler>(this IServiceCollection services)
+        where THandler : class, IJobHandler, IJobComponentSource
+    {
+        services.AddScoped<IJobHandler, THandler>();
+        services.AddSingleton(THandler.Component);
+
+        return services;
     }
 
     private static void TryAddTimeProvider(this IServiceCollection services)

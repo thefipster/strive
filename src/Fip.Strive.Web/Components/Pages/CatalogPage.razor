@@ -1,20 +1,52 @@
 @page "/catalog"
+@using Fip.Strive.Application.Features.Classification.Models
 
 <PageTitle>Catalog — Strive</PageTitle>
 
 <Headline Text="Catalog"/>
 
-<MudTextField T="string"
-              Value="_search"
-              ValueChanged="OnSearchChangedAsync"
-              DebounceInterval="300"
-              Immediate="true"
-              Placeholder="Filter by hash prefix or path…"
-              Adornment="Adornment.Start"
-              AdornmentIcon="@Icons.Material.Outlined.Search"
-              Variant="Variant.Outlined"
-              Clearable="true"
-              Class="mb-4"/>
+<MudGrid Spacing="2" Class="mb-4">
+    <MudItem xs="12" md="6">
+        <MudTextField T="string"
+                      Value="_search"
+                      ValueChanged="OnSearchChangedAsync"
+                      DebounceInterval="300"
+                      Immediate="true"
+                      Placeholder="Filter by hash prefix or path…"
+                      Adornment="Adornment.Start"
+                      AdornmentIcon="@Icons.Material.Outlined.Search"
+                      Variant="Variant.Outlined"
+                      Clearable="true"/>
+    </MudItem>
+    <MudItem xs="12" sm="6" md="3">
+        <MudSelect T="string"
+                   Value="_state"
+                   ValueChanged="OnStateChangedAsync"
+                   Label="Classification"
+                   Dense="true"
+                   Variant="Variant.Outlined">
+            @foreach (var option in StateOptions)
+            {
+                <MudSelectItem T="string" Value="@option.Key">@option.Value</MudSelectItem>
+            }
+        </MudSelect>
+    </MudItem>
+    <MudItem xs="12" sm="6" md="3">
+        <MudSelect T="DataSource?"
+                   Value="_source"
+                   ValueChanged="OnSourceChangedAsync"
+                   Label="Source"
+                   Dense="true"
+                   Clearable="true"
+                   Variant="Variant.Outlined">
+            <MudSelectItem T="DataSource?" Value="@(null)">Any</MudSelectItem>
+            @foreach (var source in Sources)
+            {
+                <MudSelectItem T="DataSource?" Value="@source">@source</MudSelectItem>
+            }
+        </MudSelect>
+    </MudItem>
+</MudGrid>
 
 <MudTable @ref="_table"
           T="CatalogEntryRow"
@@ -25,6 +57,7 @@
           RowsPerPage="25">
     <HeaderContent>
         <MudTh>Hash</MudTh>
+        <MudTh>Classification</MudTh>
         <MudTh Style="text-align: right">Size</MudTh>
         <MudTh>First seen</MudTh>
         <MudTh Style="text-align: right">Occurrences</MudTh>
@@ -32,6 +65,17 @@
     </HeaderContent>
     <RowTemplate>
         <MudTd DataLabel="Hash"><code>@context.Hash[..16]</code></MudTd>
+        <MudTd DataLabel="Classification">
+            <MudStack Spacing="0">
+                <ClassificationChip Confidence="context.Confidence" Source="context.Source"/>
+                @if (context.Timestamp is { } at)
+                {
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                        @($"{at:yyyy-MM-dd} · {context.Span}")
+                    </MudText>
+                }
+            </MudStack>
+        </MudTd>
         <MudTd DataLabel="Size" Style="text-align: right">@ByteSize.Format(context.SizeBytes)</MudTd>
         <MudTd DataLabel="First seen">@context.FirstSeenUtc.LocalDateTime.ToString("g")</MudTd>
         <MudTd DataLabel="Occurrences" Style="text-align: right">
