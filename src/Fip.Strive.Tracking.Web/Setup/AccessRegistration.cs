@@ -19,8 +19,7 @@ public static class AccessRegistration
         IWebHostEnvironment environment
     )
     {
-        var options =
-            configuration.GetSection(AccessOptions.SectionName).Get<AccessOptions>()
+        var options = configuration.GetSection(AccessOptions.SectionName).Get<AccessOptions>()
             ?? new AccessOptions();
 
         services
@@ -58,18 +57,16 @@ public static class AccessRegistration
 
             // Per caller address. Behind a reverse proxy every request shares the proxy's address
             // and therefore one bucket — which still bounds a brute force, just less precisely.
-            limiter.AddPolicy(
-                LoginRateLimit,
-                http =>
-                    RateLimitPartition.GetFixedWindowLimiter(
-                        http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-                        _ => new FixedWindowRateLimiterOptions
-                        {
-                            PermitLimit = 10,
-                            Window = TimeSpan.FromMinutes(5),
-                            QueueLimit = 0,
-                        }
-                    )
+            limiter.AddPolicy(LoginRateLimit, http =>
+                RateLimitPartition.GetFixedWindowLimiter(
+                    http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                    _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = 10,
+                        Window = TimeSpan.FromMinutes(5),
+                        QueueLimit = 0,
+                    }
+                )
             );
         });
     }

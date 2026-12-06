@@ -84,9 +84,7 @@ public class JobQueueTests(PostgresFixture postgres)
 
         // The jobs page's retry button has no payload to give. Nulling it here would strand an
         // unpack job's only record of where its archive is.
-        (await reader.Jobs.SingleAsync())
-            .Payload.Should()
-            .Contain("/tmp/a.zip");
+        (await reader.Jobs.SingleAsync()).Payload.Should().Contain("/tmp/a.zip");
     }
 
     [Fact]
@@ -158,9 +156,7 @@ public class JobQueueTests(PostgresFixture postgres)
         await transaction.CommitAsync();
 
         // Losing is not failing: the work unit the caller asked for exists, which is all it wanted.
-        (await enqueue)
-            .Outcome.Should()
-            .Be(EnqueueOutcome.Requeued);
+        (await enqueue).Outcome.Should().Be(EnqueueOutcome.Requeued);
 
         await using var reader = harness.CreateContext();
         var job = await reader.Jobs.SingleAsync();

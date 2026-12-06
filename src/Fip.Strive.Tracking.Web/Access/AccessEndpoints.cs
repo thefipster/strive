@@ -102,13 +102,10 @@ public static class AccessEndpoints
 
     private static void MapSignOut(RouteGroupBuilder access)
     {
-        access.MapPost(
-            "/logout",
-            async (HttpContext http) =>
-            {
-                await http.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
-                return Results.Redirect(AccessRegistration.LoginPath);
-            }
-        );
+        access.MapPost("/logout", async (HttpContext http) =>
+        {
+            await http.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+            return Results.Redirect(AccessRegistration.LoginPath);
+        });
     }
 }

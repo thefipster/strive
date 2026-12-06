@@ -43,22 +43,19 @@ public sealed class UnpackHarness : IAsyncDisposable
 
         var harness = new UnpackHarness(root, paths, archiveDirectory);
 
-        harness.Jobs = await JobHarness.CreateAsync(
-            fixture,
-            services =>
-            {
-                services.AddSingleton(paths);
+        harness.Jobs = await JobHarness.CreateAsync(fixture, services =>
+        {
+            services.AddSingleton(paths);
 
-                // Registers IOptions<StorageOptions> at its defaults, which is where the importer
-                // takes its expansion ceilings from.
-                services.Configure<StorageOptions>(_ => { });
+            // Registers IOptions<StorageOptions> at its defaults, which is where the importer
+            // takes its expansion ceilings from.
+            services.Configure<StorageOptions>(_ => { });
 
-                services.AddSingleton<IBlobStore, BlobStore>();
-                services.AddSingleton<IStagingArea, StagingArea>();
-                services.AddScoped<IPackageImporter, PackageImporter>();
-                services.AddScoped<IJobHandler, UnpackJobHandler>();
-            }
-        );
+            services.AddSingleton<IBlobStore, BlobStore>();
+            services.AddSingleton<IStagingArea, StagingArea>();
+            services.AddScoped<IPackageImporter, PackageImporter>();
+            services.AddScoped<IJobHandler, UnpackJobHandler>();
+        });
 
         return harness;
     }

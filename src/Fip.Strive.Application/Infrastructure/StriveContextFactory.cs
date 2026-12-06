@@ -17,8 +17,8 @@ public class StriveContextFactory : IDesignTimeDbContextFactory<StriveContext>
 
     public StriveContext CreateDbContext(string[] args)
     {
-        var connectionString =
-            Environment.GetEnvironmentVariable(ConnectionVariable) ?? Placeholder;
+        var connectionString = Environment.GetEnvironmentVariable(ConnectionVariable)
+            ?? Placeholder;
 
         var options = new DbContextOptionsBuilder<StriveContext>()
             .UseNpgsql(connectionString)

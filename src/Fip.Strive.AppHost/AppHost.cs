@@ -16,7 +16,7 @@ var postgres = builder
 var database = postgres.AddDatabase(databaseName);
 
 builder
-    .AddProject<Projects.Fip_Strive_Web>("strive-web")
+    .AddDotnetProject("strive-web", "../Fip.Strive.Web/Fip.Strive.Web.csproj")
     .WithReference(database)
     .WaitFor(database)
     .WithHttpHealthCheck("/health");

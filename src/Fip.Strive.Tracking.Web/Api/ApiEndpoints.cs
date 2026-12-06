@@ -24,10 +24,8 @@ public static class ApiEndpoints
 
         var api = app.MapGroup("/api/v1").AddEndpointFilter<ApiKeyFilter>();
 
-        api.MapGet(
-            "/trackers",
-            async (IExportReader export, CancellationToken cancellationToken) =>
-                Results.Ok(await export.GetTrackersAsync(cancellationToken))
+        api.MapGet("/trackers", async (IExportReader export, CancellationToken cancellationToken) =>
+            Results.Ok(await export.GetTrackersAsync(cancellationToken))
         );
 
         api.MapGet(
