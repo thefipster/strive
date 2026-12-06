@@ -1,4 +1,5 @@
 using Fip.Strive.Application.Features.Catalog.Models;
+using Fip.Strive.Application.Features.Classification.Models;
 using Fip.Strive.Application.Features.Jobs.Models;
 using Fip.Strive.Application.Infrastructure.Configurations;
 using Microsoft.EntityFrameworkCore;
@@ -15,6 +16,10 @@ public class StriveContext(DbContextOptions<StriveContext> options) : DbContext(
 
     public DbSet<Job> Jobs => Set<Job>();
 
+    public DbSet<CatalogClassification> CatalogClassifications => Set<CatalogClassification>();
+
+    public DbSet<ClassificationMatch> ClassificationMatches => Set<ClassificationMatch>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         // Registered explicitly rather than by assembly scan: the scan would also have to load
@@ -23,6 +28,8 @@ public class StriveContext(DbContextOptions<StriveContext> options) : DbContext(
         modelBuilder.ApplyConfiguration(new ImportPackageConfiguration());
         modelBuilder.ApplyConfiguration(new PackageFileConfiguration());
         modelBuilder.ApplyConfiguration(new JobConfiguration());
+        modelBuilder.ApplyConfiguration(new CatalogClassificationConfiguration());
+        modelBuilder.ApplyConfiguration(new ClassificationMatchConfiguration());
 
         base.OnModelCreating(modelBuilder);
     }

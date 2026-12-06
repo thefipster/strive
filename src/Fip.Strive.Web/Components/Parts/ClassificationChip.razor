@@ -1,0 +1,42 @@
+@using Fip.Strive.Application.Features.Classification.Models
+
+@* Rendered the same way everywhere a classification shows up, so the catalog browser, the
+   unknown queue and the coverage page cannot drift into three vocabularies for one state. *@
+@if (Confidence is null)
+{
+    <MudTooltip Text="No classifier has looked at this entry yet.">
+        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Default">
+            pending
+        </MudChip>
+    </MudTooltip>
+}
+else
+{
+    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="@ColorFor(Confidence.Value)">
+        @Label
+    </MudChip>
+}
+
+@code {
+    [Parameter] public ClassificationConfidence? Confidence { get; set; }
+
+    [Parameter] public DataSource? Source { get; set; }
+
+    [Parameter] public int MatchCount { get; set; }
+
+    private string Label =>
+        Confidence switch
+        {
+            ClassificationConfidence.Confident => Source?.ToString() ?? "confident",
+            ClassificationConfidence.Ambiguous => $"ambiguous ({MatchCount})",
+            _ => "unknown",
+        };
+
+    private static Color ColorFor(ClassificationConfidence confidence) =>
+        confidence switch
+        {
+            ClassificationConfidence.Confident => Color.Success,
+            ClassificationConfidence.Ambiguous => Color.Warning,
+            _ => Color.Error,
+        };
+}

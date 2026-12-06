@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Fip.Strive.Application.Features.Classification.Services.Contracts;
 using Fip.Strive.Application.Features.Import.Models;
 using Fip.Strive.Application.Features.Import.Services.Contracts;
 using Fip.Strive.Application.Features.Jobs.Models;
@@ -17,22 +18,25 @@ namespace Fip.Strive.Application.Features.Import.Services;
 public sealed class UnpackJobHandler(
     IPackageImporter importer,
     IStagingArea staging,
+    IClassificationScheduler classification,
     ILogger<UnpackJobHandler> logger
-) : IJobHandler
+) : IJobHandler, IJobComponentSource
 {
     public const string JobKind = "unpack";
 
     private static readonly JsonSerializerOptions PayloadOptions = new(JsonSerializerDefaults.Web);
 
-    public string Kind => JobKind;
-
-    public string ComponentId => JobKind;
-
     /// <summary>
-    /// Bumping this would re-unpack every archive, producing byte-identical blobs. It exists for
-    /// the shape the later steps need, not because unpacking is expected to change.
+    /// Bumping the version would re-unpack every archive, producing byte-identical blobs. It
+    /// exists for the shape the later steps need, not because unpacking is expected to change.
     /// </summary>
-    public int Version => 1;
+    public static JobComponent Component { get; } = new(JobKind, JobKind, Version: 1);
+
+    public string Kind => Component.Kind;
+
+    public string ComponentId => Component.ComponentId;
+
+    public int Version => Component.Version;
 
     public async Task ExecuteAsync(JobContext context, CancellationToken cancellationToken)
     {
@@ -54,11 +58,18 @@ public sealed class UnpackJobHandler(
         // something to read — leftover bytes are a cheaper problem than an unretryable job.
         staging.Discard(archive);
 
+        // A stage queues its successor, which is the shape the rest of the pipeline takes: the
+        // alternative is an import whose files sit uncatalogued-by-vendor until someone notices.
+        // Queued rather than classified here, so one enormous package does not hold a worker for
+        // the length of both jobs, and so a classification failure is its own retryable unit.
+        var queued = await classification.QueueForPackageAsync(result.PackageId, cancellationToken);
+
         logger.LogInformation(
-            "Unpacked {FileName}: {Outcome}, {FileCount} files",
+            "Unpacked {FileName}: {Outcome}, {FileCount} files, {Queued} queued for classification",
             archive.FileName,
             result.Outcome,
-            result.FileCount
+            result.FileCount,
+            queued
         );
     }
 

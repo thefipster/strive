@@ -73,6 +73,9 @@ public class ShellTests(PostgresFixture postgres) : IAsyncLifetime
     [InlineData("/import")]
     [InlineData("/packages")]
     [InlineData("/catalog")]
+    [InlineData("/jobs")]
+    [InlineData("/coverage")]
+    [InlineData("/unknown")]
     public async Task Pages_render_inside_the_shell(string path)
     {
         var response = await _factory.CreateClient().GetAsync(path);
@@ -82,6 +85,20 @@ public class ShellTests(PostgresFixture postgres) : IAsyncLifetime
         var html = await response.Content.ReadAsStringAsync();
         html.Should().Contain("mud-appbar", "the app bar must be part of the shell");
         html.Should().Contain("mud-drawer", "the nav menu drawer must be part of the shell");
+    }
+
+    [Fact]
+    public async Task The_coverage_page_names_the_classifier_set_the_app_actually_composed()
+    {
+        // The registry is built from an assembly scan, so "every classifier is registered" is a
+        // fact about the running app rather than about the source — and this is where a classifier
+        // that fails to construct, or a set that silently came up empty, becomes visible.
+        var html = await _factory.CreateClient().GetStringAsync("/coverage");
+
+        // Asserted in two parts, and in ASCII: the separator between them is a middle dot, which
+        // Blazor's encoder renders as a numeric character reference rather than as itself.
+        html.Should().MatchRegex(@"[1-9][0-9]* classifiers");
+        html.Should().MatchRegex(@"set [0-9a-f]{16}");
     }
 
     [Fact]

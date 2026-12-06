@@ -1,0 +1,142 @@
+@page "/unknown"
+@using Fip.Strive.Application.Features.Classification.Models
+
+<PageTitle>Unknown — Strive</PageTitle>
+
+<Headline Text="Unknown"/>
+
+<MudAlert Severity="Severity.Normal" Class="mb-4">
+    Everything the classifier set did not confidently claim. Entries stay here until a classifier
+    recognises them, which is where a deferred format waits — nothing is ever dropped for being
+    unrecognised.
+</MudAlert>
+
+<MudStack Row="true" Spacing="2" Class="mb-4" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
+    <MudSelect T="PendingFilter"
+               Value="_filter"
+               ValueChanged="OnFilterChangedAsync"
+               Label="Show"
+               Dense="true"
+               Variant="Variant.Outlined"
+               Style="max-width: 280px">
+        <MudSelectItem T="PendingFilter" Value="PendingFilter.NotConfident">Everything not confident</MudSelectItem>
+        <MudSelectItem T="PendingFilter" Value="PendingFilter.Unknown">Unknown only</MudSelectItem>
+        <MudSelectItem T="PendingFilter" Value="PendingFilter.Ambiguous">Ambiguous only</MudSelectItem>
+        <MudSelectItem T="PendingFilter" Value="PendingFilter.Unclassified">Not looked at yet</MudSelectItem>
+    </MudSelect>
+</MudStack>
+
+<MudTable @ref="_table"
+          T="PendingEntryRow"
+          ServerData="LoadAsync"
+          Dense="true"
+          Hover="true"
+          Breakpoint="Breakpoint.Sm"
+          RowsPerPage="25">
+    <HeaderContent>
+        <MudTh>Path</MudTh>
+        <MudTh>Hash</MudTh>
+        <MudTh Style="text-align: right">Size</MudTh>
+        <MudTh>State</MudTh>
+        <MudTh Style="text-align: right">Occurrences</MudTh>
+        <MudTh/>
+    </HeaderContent>
+    <RowTemplate>
+        <MudTd DataLabel="Path">
+            <MudText Typo="Typo.body2" Style="word-break: break-all;">
+                @(context.FirstPath ?? "—")
+            </MudText>
+        </MudTd>
+        <MudTd DataLabel="Hash"><code>@context.Hash[..16]</code></MudTd>
+        <MudTd DataLabel="Size" Style="text-align: right">@ByteSize.Format(context.SizeBytes)</MudTd>
+        <MudTd DataLabel="State">
+            <ClassificationChip Confidence="context.Confidence" MatchCount="context.MatchCount"/>
+        </MudTd>
+        <MudTd DataLabel="Occurrences" Style="text-align: right">@context.OccurrenceCount</MudTd>
+        <MudTd Style="text-align: right">
+            <MudTooltip Text="Why is this not classified?">
+                <MudIconButton Icon="@Icons.Material.Outlined.Biotech"
+                               Size="Size.Small"
+                               OnClick="@(() => DiagnoseAsync(context))"/>
+            </MudTooltip>
+        </MudTd>
+    </RowTemplate>
+    <NoRecordsContent>
+        <MudText>Nothing here — every catalog entry is confidently classified.</MudText>
+    </NoRecordsContent>
+    <PagerContent>
+        <MudTablePager PageSizeOptions="new[] { 25, 50, 100 }"/>
+    </PagerContent>
+</MudTable>
+
+<MudDrawer @bind-Open="_detailOpen" Anchor="Anchor.End" Elevation="2" Width="640px" Variant="DrawerVariant.Temporary">
+    <MudDrawerHeader>
+        <MudStack Spacing="0">
+            <MudText Typo="Typo.h4">Why</MudText>
+            <MudText Typo="Typo.caption" Class="mud-text-secondary"><code>@_selected?.Hash</code></MudText>
+        </MudStack>
+    </MudDrawerHeader>
+
+    <MudContainer Class="pa-4" Style="overflow-y: auto">
+        @if (_diagnosis is null)
+        {
+            <MudProgressLinear Indeterminate="true"/>
+        }
+        else
+        {
+            <MudText Typo="Typo.subtitle2">Paths</MudText>
+            <MudList T="string" Dense="true" Class="mb-4">
+                @foreach (var path in _diagnosis.Paths)
+                {
+                    <MudListItem T="string">
+                        <MudText Typo="Typo.body2" Style="word-break: break-all;">@path</MudText>
+                    </MudListItem>
+                }
+            </MudList>
+
+            <MudText Typo="Typo.subtitle2">
+                @($"Head ({_diagnosis.HeadBytes} bytes, {(_diagnosis.IsText ? "text" : "binary")})")
+            </MudText>
+            @if (_diagnosis.HeadText is null)
+            {
+                <MudText Typo="Typo.body2" Class="mud-text-secondary mb-4">
+                    Binary content; no classifier in the set reads bytes directly.
+                </MudText>
+            }
+            else
+            {
+                <MudPaper Outlined="true" Class="pa-2 mb-4">
+                    <pre style="margin: 0; white-space: pre-wrap; word-break: break-all; font-size: 0.75rem;">@_diagnosis.HeadText</pre>
+                </MudPaper>
+            }
+
+            <MudText Typo="Typo.subtitle2" Class="mb-2">Verdicts</MudText>
+            <MudTable Items="_diagnosis.Rows" Dense="true" Hover="true" Elevation="0" Filter="Interesting">
+                <ToolBarContent>
+                    <MudSwitch T="bool" @bind-Value="_allVerdicts" Color="Color.Primary" Label="Show every classifier"/>
+                </ToolBarContent>
+                <HeaderContent>
+                    <MudTh>Source</MudTh>
+                    <MudTh>Verdict</MudTh>
+                </HeaderContent>
+                <RowTemplate>
+                    <MudTd DataLabel="Source">
+                        <MudText Typo="Typo.caption">@($"{context.Source} v{context.Version}")</MudText>
+                    </MudTd>
+                    <MudTd DataLabel="Verdict">
+                        @if (context.IsMatch)
+                        {
+                            <MudChip T="string" Size="Size.Small" Color="Color.Success" Variant="Variant.Outlined">
+                                @($"match · {context.Span}{(context.Timestamp is { } at ? $" · {at:yyyy-MM-dd}" : string.Empty)}")
+                            </MudChip>
+                        }
+                        else
+                        {
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary">@context.Rejection</MudText>
+                        }
+                    </MudTd>
+                </RowTemplate>
+            </MudTable>
+        }
+    </MudContainer>
+</MudDrawer>

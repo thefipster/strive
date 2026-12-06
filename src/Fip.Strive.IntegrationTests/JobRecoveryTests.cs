@@ -1,5 +1,8 @@
 using AwesomeAssertions;
+using Fip.Strive.Application.Features.Classification.Services;
+using Fip.Strive.Application.Features.Import.Services;
 using Fip.Strive.Application.Features.Jobs.Models;
+using Fip.Strive.Application.Infrastructure;
 using Fip.Strive.IntegrationTests.Fixtures;
 using Microsoft.EntityFrameworkCore;
 
@@ -15,7 +18,7 @@ public class JobRecoveryTests(PostgresFixture postgres)
     [Fact]
     public async Task A_run_killed_mid_unpack_resumes_and_completes_exactly_once()
     {
-        await using var harness = await UnpackHarness.CreateAsync(postgres);
+        await using var harness = await PipelineHarness.CreateAsync(postgres);
 
         // Large enough that the kill lands mid-unpack rather than after it.
         var files = Enumerable
@@ -30,7 +33,7 @@ public class JobRecoveryTests(PostgresFixture postgres)
 
         await using (var context = harness.Jobs.CreateContext())
         {
-            (await context.Jobs.SingleAsync())
+            (await UnpackJobAsync(context))
                 .State.Should()
                 .Be(JobState.Running, "a killed process leaves its claim behind");
         }
@@ -40,7 +43,7 @@ public class JobRecoveryTests(PostgresFixture postgres)
 
         await using var reader = harness.Jobs.CreateContext();
 
-        (await reader.Jobs.SingleAsync()).State.Should().Be(JobState.Succeeded);
+        (await UnpackJobAsync(reader)).State.Should().Be(JobState.Succeeded);
 
         (await reader.ImportPackages.CountAsync())
             .Should()
@@ -51,12 +54,16 @@ public class JobRecoveryTests(PostgresFixture postgres)
         (await reader.CatalogEntries.CountAsync())
             .Should()
             .Be(400, "every payload is distinct, and none may be duplicated");
+
+        (await reader.Jobs.CountAsync(job => job.Kind == ClassifyJobHandler.JobKind))
+            .Should()
+            .Be(400, "a resumed unpack still queues its successor for every entry it catalogued");
     }
 
     [Fact]
     public async Task Nothing_is_left_claimed_after_a_restart()
     {
-        await using var harness = await UnpackHarness.CreateAsync(postgres);
+        await using var harness = await PipelineHarness.CreateAsync(postgres);
 
         var files = Enumerable
             .Range(0, 200)
@@ -75,4 +82,7 @@ public class JobRecoveryTests(PostgresFixture postgres)
             .Should()
             .Be(0, "startup recovery re-queues anything a dead process left claimed");
     }
+
+    private static Task<Job> UnpackJobAsync(StriveContext context) =>
+        context.Jobs.SingleAsync(job => job.Kind == UnpackJobHandler.JobKind);
 }

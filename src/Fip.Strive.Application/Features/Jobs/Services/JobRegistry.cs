@@ -3,24 +3,27 @@ using Fip.Strive.Application.Features.Jobs.Services.Contracts;
 
 namespace Fip.Strive.Application.Features.Jobs.Services;
 
+/// <summary>
+/// Every registered handler's identity, and nothing else. Fed with
+/// <see cref="JobComponent"/> values rather than handlers, so that a handler is free to depend on
+/// the queue it feeds — see <see cref="IJobComponentSource"/> for why that matters.
+/// </summary>
 public sealed class JobRegistry : IJobRegistry
 {
     private readonly Dictionary<string, JobComponent> _byKind;
 
-    public JobRegistry(IEnumerable<IJobHandler> handlers)
+    public JobRegistry(IEnumerable<JobComponent> components)
     {
         _byKind = new Dictionary<string, JobComponent>(StringComparer.Ordinal);
 
-        foreach (var handler in handlers)
+        foreach (var component in components)
         {
-            var component = new JobComponent(handler.Kind, handler.ComponentId, handler.Version);
-
             // Thrown at construction, which means at startup, rather than the first time a job of
             // the ambiguous kind happens to be claimed.
-            if (!_byKind.TryAdd(handler.Kind, component))
+            if (!_byKind.TryAdd(component.Kind, component))
                 throw new InvalidOperationException(
-                    $"Two job handlers claim the kind '{handler.Kind}': "
-                        + $"{_byKind[handler.Kind].ComponentId} and {handler.ComponentId}."
+                    $"Two job handlers claim the kind '{component.Kind}': "
+                        + $"{_byKind[component.Kind].ComponentId} and {component.ComponentId}."
                 );
         }
     }

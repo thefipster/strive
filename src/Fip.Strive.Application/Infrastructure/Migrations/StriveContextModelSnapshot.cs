@@ -17,7 +17,7 @@ namespace Fip.Strive.Application.Infrastructure.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.11")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -110,6 +110,84 @@ namespace Fip.Strive.Application.Infrastructure.Migrations
                     b.ToTable("package_files", (string)null);
                 });
 
+            modelBuilder.Entity("Fip.Strive.Application.Features.Classification.Models.CatalogClassification", b =>
+                {
+                    b.Property<string>("Hash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTimeOffset>("ClassifiedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Confidence")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<int>("MatchCount")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("SetFingerprint")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("Source")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("Span")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<DateTime?>("Timestamp")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.HasKey("Hash");
+
+                    b.HasIndex("Confidence");
+
+                    b.HasIndex("SetFingerprint");
+
+                    b.HasIndex("Source");
+
+                    b.ToTable("catalog_classifications", (string)null);
+                });
+
+            modelBuilder.Entity("Fip.Strive.Application.Features.Classification.Models.ClassificationMatch", b =>
+                {
+                    b.Property<string>("Hash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("ClassifierId")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<int>("ClassifierVersion")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("Span")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<DateTime?>("Timestamp")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.HasKey("Hash", "ClassifierId");
+
+                    b.HasIndex("ClassifierId", "ClassifierVersion");
+
+                    b.ToTable("classification_matches", (string)null);
+                });
+
             modelBuilder.Entity("Fip.Strive.Application.Features.Jobs.Models.Job", b =>
                 {
                     b.Property<Guid>("Id")
@@ -198,14 +276,43 @@ namespace Fip.Strive.Application.Infrastructure.Migrations
                     b.Navigation("Package");
                 });
 
+            modelBuilder.Entity("Fip.Strive.Application.Features.Classification.Models.CatalogClassification", b =>
+                {
+                    b.HasOne("Fip.Strive.Application.Features.Catalog.Models.CatalogEntry", "Entry")
+                        .WithOne("Classification")
+                        .HasForeignKey("Fip.Strive.Application.Features.Classification.Models.CatalogClassification", "Hash")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Entry");
+                });
+
+            modelBuilder.Entity("Fip.Strive.Application.Features.Classification.Models.ClassificationMatch", b =>
+                {
+                    b.HasOne("Fip.Strive.Application.Features.Classification.Models.CatalogClassification", "Classification")
+                        .WithMany("Matches")
+                        .HasForeignKey("Hash")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Classification");
+                });
+
             modelBuilder.Entity("Fip.Strive.Application.Features.Catalog.Models.CatalogEntry", b =>
                 {
+                    b.Navigation("Classification");
+
                     b.Navigation("Occurrences");
                 });
 
             modelBuilder.Entity("Fip.Strive.Application.Features.Catalog.Models.ImportPackage", b =>
                 {
                     b.Navigation("Files");
+                });
+
+            modelBuilder.Entity("Fip.Strive.Application.Features.Classification.Models.CatalogClassification", b =>
+                {
+                    b.Navigation("Matches");
                 });
 #pragma warning restore 612, 618
         }

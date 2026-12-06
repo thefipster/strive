@@ -1,5 +1,6 @@
 using Fip.Strive.Application.Features.Catalog.Models;
 using Fip.Strive.Application.Features.Catalog.Services.Contracts;
+using Fip.Strive.Application.Features.Classification.Models;
 using Fip.Strive.Application.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 
@@ -40,10 +41,28 @@ public sealed class CatalogReader(StriveContext context) : ICatalogReader
         int skip,
         int take,
         string? search = null,
+        ClassificationConfidence? confidence = null,
+        DataSource? source = null,
+        bool unclassifiedOnly = false,
         CancellationToken cancellationToken = default
     )
     {
         var query = context.CatalogEntries.AsNoTracking();
+
+        // Checked before the confidence filter and exclusive of it: an entry with no
+        // classification row has no confidence to match, so asking for both would always be empty
+        // and the intent behind the pair is plainly "show me what has not been looked at".
+        if (unclassifiedOnly)
+            query = query.Where(entry => entry.Classification == null);
+        else if (confidence is { } wanted)
+            query = query.Where(entry =>
+                entry.Classification != null && entry.Classification.Confidence == wanted
+            );
+
+        if (source is { } vendor)
+            query = query.Where(entry =>
+                entry.Classification != null && entry.Classification.Source == vendor
+            );
 
         if (!string.IsNullOrWhiteSpace(search))
         {
@@ -76,7 +95,11 @@ public sealed class CatalogReader(StriveContext context) : ICatalogReader
                 entry.Hash,
                 entry.SizeBytes,
                 entry.FirstSeenUtc,
-                entry.Occurrences.Count
+                entry.Occurrences.Count,
+                entry.Classification != null ? entry.Classification.Confidence : null,
+                entry.Classification != null ? entry.Classification.Source : null,
+                entry.Classification != null ? entry.Classification.Timestamp : null,
+                entry.Classification != null ? entry.Classification.Span : null
             ))
             .ToListAsync(cancellationToken);
 
