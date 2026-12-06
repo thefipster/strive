@@ -121,9 +121,7 @@ public class PackageImporterTests(PostgresFixture postgres)
 
         // The catalog transaction never opened, so there is nothing half-written. Blobs may exist
         // and that is by design — C5 — they are unreferenced bytes a retry deduplicates against.
-        (await context.ImportPackages.CountAsync())
-            .Should()
-            .Be(0);
+        (await context.ImportPackages.CountAsync()).Should().Be(0);
         (await context.PackageFiles.CountAsync()).Should().Be(0);
     }
 
@@ -184,9 +182,7 @@ public class PackageImporterTests(PostgresFixture postgres)
 
         // The point of the transaction: all of it, or none of it. A partial manifest would be the
         // half-catalogued package the single-transaction design exists to prevent.
-        (await context.PackageFiles.CountAsync())
-            .Should()
-            .Be(fileCount);
+        (await context.PackageFiles.CountAsync()).Should().Be(fileCount);
         (await context.CatalogEntries.CountAsync()).Should().Be(fileCount);
         (await context.ImportPackages.CountAsync()).Should().Be(1);
     }

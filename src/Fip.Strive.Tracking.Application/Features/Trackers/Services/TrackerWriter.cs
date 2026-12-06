@@ -40,11 +40,10 @@ public sealed class TrackerWriter(TrackingContext context, TimeProvider clock) :
         CancellationToken cancellationToken = default
     )
     {
-        var tracker =
-            await context.Trackers.FirstOrDefaultAsync(
-                candidate => candidate.Id == trackerId,
-                cancellationToken
-            ) ?? throw new TrackingException("That tracker no longer exists.");
+        var tracker = await context.Trackers.FirstOrDefaultAsync(
+            candidate => candidate.Id == trackerId,
+            cancellationToken
+        ) ?? throw new TrackingException("That tracker no longer exists.");
 
         var name = CleanName(edit.Name);
         await GuardTrackerNameIsFreeAsync(name, trackerId, cancellationToken);
@@ -120,11 +119,10 @@ public sealed class TrackerWriter(TrackingContext context, TimeProvider clock) :
         CancellationToken cancellationToken = default
     )
     {
-        var field =
-            await context.TrackerFields.FirstOrDefaultAsync(
-                candidate => candidate.Id == fieldId,
-                cancellationToken
-            ) ?? throw new TrackingException("That field no longer exists.");
+        var field = await context.TrackerFields.FirstOrDefaultAsync(
+            candidate => candidate.Id == fieldId,
+            cancellationToken
+        ) ?? throw new TrackingException("That field no longer exists.");
 
         var name = CleanName(edit.Name);
         await GuardFieldNameIsFreeAsync(field.TrackerId, name, fieldId, cancellationToken);

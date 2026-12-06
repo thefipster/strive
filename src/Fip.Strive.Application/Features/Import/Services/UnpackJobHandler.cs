@@ -38,11 +38,10 @@ public sealed class UnpackJobHandler(
     {
         // The payload is a StagedArchive verbatim — it already carries every field needed to find
         // the archive again after a restart, so a parallel record would only be duplication.
-        var archive =
-            JsonSerializer.Deserialize<StagedArchive>(
-                context.Job.Payload ?? string.Empty,
-                PayloadOptions
-            )
+        var archive = JsonSerializer.Deserialize<StagedArchive>(
+            context.Job.Payload ?? string.Empty,
+            PayloadOptions
+        )
             ?? throw new InvalidOperationException(
                 $"Unpack job {context.Job.Id} carries no usable payload."
             );

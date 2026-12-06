@@ -38,21 +38,18 @@ public static class HealthCheckRegistration
     {
         var guard = app.Services.GetRequiredService<IAccessGuard>();
 
-        var health = app.MapGet(
-            "/health",
-            async (HttpContext http, HealthCheckService checks) =>
-            {
-                var report = await checks.CheckHealthAsync(http.RequestAborted);
+        var health = app.MapGet("/health", async (HttpContext http, HealthCheckService checks) =>
+        {
+            var report = await checks.CheckHealthAsync(http.RequestAborted);
 
-                // What MapHealthChecks would have returned: degraded still counts as serving.
-                http.Response.StatusCode =
-                    report.Status == HealthStatus.Unhealthy
-                        ? StatusCodes.Status503ServiceUnavailable
-                        : StatusCodes.Status200OK;
+            // What MapHealthChecks would have returned: degraded still counts as serving.
+            http.Response.StatusCode =
+                report.Status == HealthStatus.Unhealthy
+                    ? StatusCodes.Status503ServiceUnavailable
+                    : StatusCodes.Status200OK;
 
-                await HealthCheckResponseWriter.WriteJsonHealthResponse(http, report);
-            }
-        );
+            await HealthCheckResponseWriter.WriteJsonHealthResponse(http, report);
+        });
 
         // With no key configured there is nothing to authenticate with, and a permanently 401
         // readiness probe reads as a permanently unhealthy container. Same rule the pull API

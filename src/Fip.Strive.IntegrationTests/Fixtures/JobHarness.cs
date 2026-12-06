@@ -75,15 +75,11 @@ public sealed class JobHarness : IAsyncDisposable
     public static Task<JobHarness> CreateAsync(
         PostgresFixture fixture,
         params IJobHandler[] handlers
-    ) =>
-        CreateAsync(
-            fixture,
-            services =>
-            {
-                foreach (var handler in handlers)
-                    services.AddScoped(_ => handler);
-            }
-        );
+    ) => CreateAsync(fixture, services =>
+        {
+            foreach (var handler in handlers)
+                services.AddScoped(_ => handler);
+        });
 
     /// <summary>A context outside the provider, so assertions read the database, not a tracker.</summary>
     public StriveContext CreateContext() =>

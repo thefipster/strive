@@ -111,9 +111,7 @@ public sealed class TrackingSchemaTests : IDisposable
 
         // An index is derived data, so it is added in place rather than demanding the file be moved
         // aside — which for a performance index would mean discarding the user's data.
-        (await IndexNamesAsync(second))
-            .Should()
-            .Contain("IX_tracker_events_RecordedUtc_Id");
+        (await IndexNamesAsync(second)).Should().Contain("IX_tracker_events_RecordedUtc_Id");
     }
 
     private static async Task<List<string>> IndexNamesAsync(TrackingContext context)

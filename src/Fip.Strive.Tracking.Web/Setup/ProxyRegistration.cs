@@ -7,8 +7,7 @@ public static class ProxyRegistration
 {
     public static void AddProxy(this IServiceCollection services, IConfiguration configuration)
     {
-        var options =
-            configuration.GetSection(ProxyOptions.SectionName).Get<ProxyOptions>()
+        var options = configuration.GetSection(ProxyOptions.SectionName).Get<ProxyOptions>()
             ?? new ProxyOptions();
 
         services.Configure<ProxyOptions>(configuration.GetSection(ProxyOptions.SectionName));
@@ -69,8 +68,7 @@ public static class ProxyRegistration
     /// </summary>
     public static void UseProxy(this WebApplication app)
     {
-        var options =
-            app.Configuration.GetSection(ProxyOptions.SectionName).Get<ProxyOptions>()
+        var options = app.Configuration.GetSection(ProxyOptions.SectionName).Get<ProxyOptions>()
             ?? new ProxyOptions();
 
         if (!options.Enabled)

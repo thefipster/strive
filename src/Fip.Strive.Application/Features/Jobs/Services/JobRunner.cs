@@ -212,10 +212,9 @@ public sealed class JobRunner(
 
         try
         {
-            var handler =
-                scope
-                    .ServiceProvider.GetServices<IJobHandler>()
-                    .FirstOrDefault(candidate => candidate.Kind == job.Kind)
+            var handler = scope
+                .ServiceProvider.GetServices<IJobHandler>()
+                .FirstOrDefault(candidate => candidate.Kind == job.Kind)
                 ?? throw new InvalidOperationException(
                     $"No job handler is registered for the kind '{job.Kind}'."
                 );
