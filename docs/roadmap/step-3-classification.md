@@ -127,11 +127,20 @@ ProTrainer HRM classifier, which threw on a short line; and a GPX/KML track in a
 no date is still claimed, with a null timestamp, rather than rejected.
 
 Verified by the test suite, which now stands at 366 unit and 93 integration tests. The unit side
-includes one hand-written minimal sample per source — all 61, each claimed by exactly one classifier, with its expected span and
-timestamp — and a run over the real exports committed in `testdata/`: thirteen Polar Flow activity
-exports spanning 2014 to 2024 each classify to the day named in their own file name, the three
-TheFipster files classify to their sources, and no seed file is claimed twice. The integration suite
-covers the job end to end through a real import, the schema's own guarantees (one verdict per entry,
+includes one hand-written minimal sample per source — all 61, each claimed by exactly one
+classifier, with its expected span and timestamp — and a run over the real exports in `testdata/`:
+thirteen Polar Flow activity exports spanning 2014 to 2024 each classify to the day named in their
+own file name, the three TheFipster files classify to their sources, and no seed file is claimed
+twice.
+
+`testdata/` is gitignored, because it holds real exports of real health data. So the seed-corpus
+tests are a **local** check: they are skipped where the corpus is absent, which is every clone and
+CI, and only the hand-written corpus runs everywhere. With the corpus that is 366 cases; without
+it the three seed tests collapse into three skips and the other 349 run. Skipping is the honest
+outcome — the check did not happen there — and the first shape of this failed instead, which is a
+test saying "wrong" about something it never looked at.
+
+The integration suite covers the job end to end through a real import, the schema's own guarantees (one verdict per entry,
 one claim per classifier, cascade, enum names, unshifted timestamps), and the sweep: a version bump
 marks that classifier's entries and the unrecognised ones stale, leaves another classifier's
 confident entry alone, never touches a running unit, and the stale unit is picked up without a

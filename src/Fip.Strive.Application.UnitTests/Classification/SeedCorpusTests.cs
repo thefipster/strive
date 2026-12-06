@@ -7,9 +7,13 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace Fip.Strive.Application.UnitTests.Classification;
 
 /// <summary>
-/// The same engine against the real exports committed in <c>testdata/</c> — files nobody wrote for
-/// a test, which is what makes this different from the synthetic corpus next to it.
+/// The same engine against the real exports in <c>testdata/</c> — files nobody wrote for a test,
+/// which is what makes this different from the synthetic corpus next to it.
 /// </summary>
+/// <remarks>
+/// The corpus is not committed and these tests skip where it is absent, so they are a local check
+/// rather than a gate. <see cref="ClassifierCorpusTests"/> is the one that runs everywhere.
+/// </remarks>
 public class SeedCorpusTests
 {
     private static readonly ClassificationEngine Engine = new(
@@ -33,7 +37,7 @@ public class SeedCorpusTests
     /// Thirteen real Polar Flow activity exports spanning 2014 to 2024, which between them cover
     /// both shapes the format has had — the point the prototype's own two-variant test was making.
     /// </summary>
-    [Theory]
+    [CorpusTheory]
     [MemberData(nameof(PolarActivities))]
     public void Every_polar_flow_activity_export_classifies_to_its_own_day(string path)
     {
@@ -50,7 +54,7 @@ public class SeedCorpusTests
         report.Winner.Verdict.Timestamp.Should().Be(expected);
     }
 
-    [Theory]
+    [CorpusTheory]
     [MemberData(nameof(Others))]
     public void Each_seed_export_classifies_to_its_source(string relativePath, DataSource expected)
     {
@@ -60,7 +64,7 @@ public class SeedCorpusTests
         report.Winner!.Classifier.Source.Should().Be(expected);
     }
 
-    [Fact]
+    [CorpusFact]
     public void No_seed_export_is_claimed_by_more_than_one_classifier()
     {
         var files = Directory.EnumerateFiles(

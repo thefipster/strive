@@ -8,17 +8,42 @@ namespace Fip.Strive.Application.UnitTests.Fixtures;
 /// </summary>
 public static class RepositoryFiles
 {
-    /// <summary>The seed corpus: real vendor exports, committed so classification can be checked
-    /// against files nobody wrote for the test.</summary>
-    public static string TestData { get; } = Locate("testdata");
+    private static readonly string? Located = Locate("testdata");
 
+    /// <summary>
+    /// Whether this checkout has the seed corpus at all.
+    /// </summary>
+    /// <remarks>
+    /// <c>testdata/</c> is in <c>.gitignore</c> on purpose: it holds real exports of real health
+    /// data, which is not something to publish for the sake of a test. So a clone has none of it,
+    /// CI included, and the tests that read it are skipped there rather than failed — see
+    /// <see cref="CorpusFactAttribute"/>. They are a local check against files nobody wrote for a
+    /// test; the synthetic corpus next to them is what runs everywhere.
+    /// </remarks>
+    public static bool HasTestData => Located is not null;
+
+    /// <summary>The seed corpus directory. Only ask for it behind <see cref="HasTestData"/>.</summary>
+    public static string TestData =>
+        Located
+        ?? throw new DirectoryNotFoundException(
+            $"No 'testdata' directory above {AppContext.BaseDirectory}. The seed corpus is not "
+                + "committed, so a test that reads it has to be skipped when it is absent."
+        );
+
+    /// <summary>Every file under a corpus subdirectory, or nothing at all where there is no corpus.</summary>
     public static IReadOnlyList<string> Under(string relativePath) =>
-        Directory
-            .EnumerateFiles(Path.Combine(TestData, relativePath), "*", SearchOption.AllDirectories)
-            .Order(StringComparer.Ordinal)
-            .ToList();
+        Located is null
+            ? []
+            : Directory
+                .EnumerateFiles(
+                    Path.Combine(Located, relativePath),
+                    "*",
+                    SearchOption.AllDirectories
+                )
+                .Order(StringComparer.Ordinal)
+                .ToList();
 
-    private static string Locate(string folder)
+    private static string? Locate(string folder)
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
 
@@ -32,9 +57,6 @@ public static class RepositoryFiles
             directory = directory.Parent;
         }
 
-        throw new DirectoryNotFoundException(
-            $"No '{folder}' directory above {AppContext.BaseDirectory}. The tests that read the "
-                + "seed corpus have to run from inside the repository."
-        );
+        return null;
     }
 }
