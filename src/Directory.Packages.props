@@ -48,18 +48,18 @@
       member of the family from sitting a major behind the rest and tripping MSB3277. Verified by a
       clean -warnaserror build rather than assumed.
     -->
-    <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="11.0.1" />
     <PackageVersion
       Include="Microsoft.Extensions.DependencyInjection.Abstractions"
-      Version="11.0.0"
+      Version="11.0.1"
     />
-    <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="11.0.1" />
     <!-- BackgroundService only. Abstractions, so the application layer stays host-agnostic. -->
-    <PackageVersion Include="Microsoft.Extensions.Hosting.Abstractions" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.Extensions.Hosting.Abstractions" Version="11.0.1" />
     <PackageVersion Include="Microsoft.Extensions.Options" Version="10.0.4" />
     <PackageVersion
       Include="Microsoft.Extensions.Options.ConfigurationExtensions"
-      Version="11.0.0"
+      Version="11.0.1"
     />
   </ItemGroup>
   <ItemGroup Label="Testing">
